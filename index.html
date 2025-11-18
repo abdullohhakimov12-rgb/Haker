@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>CYBER HORROR — MAXIMUM MALICE</title>
+<style>
+  :root{
+    --black:#000000;
+    --deep:#050606;
+    --neon:#00ff7a;      /* yashil neon */
+    --white:#e8f1e6;
+    --acid:#8cffb3;
+    --glass: rgba(255,255,255,0.03);
+    --danger:#ff2b2b;
+    --muted:#081010;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:linear-gradient(180deg,#020202,#000);font-family: 'Courier New', monospace;overflow:hidden}
+  body{color:var(--neon)}
+
+  /* Stage */
+  .stage{position:relative;width:100vw;height:100vh;perspective:1600px;overflow:hidden;background:
+    radial-gradient(circle at 10% 10%, rgba(0,255,120,0.02), transparent 8%),
+    radial-gradient(circle at 90% 80%, rgba(0,255,140,0.02), transparent 12%),
+    linear-gradient(180deg,#000,#020202)}
+  /* full canvases */
+  canvas.full{position:absolute;inset:0;display:block;width:100%;height:100%;z-index:0}
+
+  /* titanic title */
+  .title{
+    position:absolute;left:50%;top:8%;transform:translateX(-50%) rotateX(14deg);
+    font-size:10.8vw;line-height:0.88;text-transform:uppercase;letter-spacing:1.2vw;
+    z-index:60;text-align:center;pointer-events:none;
+    filter:drop-shadow(0 25px 60px rgba(0,255,140,0.06));
+  }
+  .title .main{color:var(--neon);mix-blend-mode:screen;display:block}
+  .title .sub{color:var(--white);font-size:0.22em;display:block;margin-top:10px;opacity:0.95}
+
+  /* HUD buttons left */
+  .hud{
+    position:absolute;left:3%;top:14%;z-index:70;display:flex;flex-direction:column;gap:10px;transform:translateZ(80px)
+  }
+  .group{display:flex;gap:10px;flex-wrap:wrap}
+  .btn{
+    display:inline-flex;align-items:center;gap:10px;padding:10px 14px;border-radius:8px;
+    background:linear-gradient(180deg, rgba(0,0,0,0.45), rgba(0,0,0,0.6));
+    border:1px solid rgba(0,255,140,0.08);
+    color:var(--neon);cursor:pointer;font-weight:800;font-size:13px;backdrop-filter: blur(6px);
+    box-shadow:0 12px 40px rgba(0,0,0,0.7);
+  }
+  .btn.warn{border-color:rgba(255,50,50,0.12);color:var(--danger)}
+  .btn:active{transform:scale(0.98)}
+  .btn:hover{transform:scale(1.02)}
+
+  /* Right massive command console */
+  .console{
+    position:absolute;right:3%;top:12%;width:44vw;max-width:920px;height:72vh;padding:14px;border-radius:10px;
+    background:linear-gradient(180deg, rgba(0,0,0,0.6), rgba(0,0,0,0.9));
+    border:1px solid rgba(0,255,140,0.04);z-index:70;overflow:auto;transform:translateZ(60px);
+    box-shadow:0 40px 160px rgba(0,0,0,0.9)
+  }
+  .console .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+  .console .hd .lbl{color:var(--white);font-weight:900}
+  .log{color:#bff;font-size:13px;line-height:1.35;white-space:pre-wrap;min-height:60%}
+
+  /* portrait left bottom */
+  .portrait{
+    position:absolute;left:3%;bottom:6%;width:36vw;max-width:540px;height:46vh;border-radius:10px;overflow:hidden;
+    background:linear-gradient(180deg, rgba(0,0,0,0.45), rgba(0,0,0,0.8));
+    border:1px solid rgba(0,255,140,0.03);z-index:70;transform:translateZ(50px)
+  }
+  .portrait svg{position:absolute;inset:0;width:100%;height:100%;opacity:0.98;mix-blend-mode:screen}
+
+  /* bottom banner / alert */
+  .banner{
+    position:absolute;left:0;right:0;bottom:0;height:8vh;display:flex;align-items:center;justify-content:center;
+    color:var(--neon);z-index:70;background:linear-gradient(90deg, rgba(0,255,140,0.02), rgba(0,0,0,0));
+    border-top:1px solid rgba(0,255,140,0.04);letter-spacing:8px;font-weight:900;text-transform:uppercase;
+  }
+
+  /* flash overlay */
+  .flash{position:absolute;inset:0;z-index:85;pointer-events:none;mix-blend-mode:screen;opacity:0}
+  .flash.on{animation:flashAni 0.9s ease-in-out}
+  @keyframes flashAni{0%{opacity:0}6%{opacity:0.9}60%{opacity:0}100%{opacity:0}}
+
+  /* modal popup (ransom/alert) */
+  .modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:linear-gradient(180deg, rgba(0,0,0,0.95), rgba(0,0,0,0.98));
+    padding:20px;border-radius:10px;border:1px solid rgba(255,0,0,0.12);z-index:95;color:var(--white);width:min(720px,92vw);display:none}
+  .modal.show{display:block;animation:pop 220ms ease-out}
+  @keyframes pop{0%{opacity:0;transform:translate(-50%,-50%) scale(0.9)}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+
+  /* progress bar */
+  .progWrap{margin-top:12px;background:rgba(255,255,255,0.03);height:14px;border-radius:8px;overflow:hidden}
+  .prog{height:14px;background:linear-gradient(90deg,var(--neon),#6ef);width:0%;transition:width 240ms linear}
+
+  /* small hint */
+  .hint{position:absolute;right:3%;bottom:6%;z-index:72;color:#9ff;font-size:12px;opacity:0.85}
+
+  /* massive screen tear effect (pseudo) */
+  .tear{
+    position:absolute;inset:0;z-index:88;pointer-events:none;mix-blend-mode:screen;opacity:0;
+  }
+  .tear.play{animation:tearAnim 1s steps(10) forwards}
+  @keyframes tearAnim{0%{opacity:1;filter:blur(0)}50%{opacity:1;transform:translateY(-6px) skewY(1deg)}100%{opacity:0;transform:translateY(-40px) skewY(6deg)}}
+
+  /* fullscreen takeover style (for dramatic) */
+  .fullTake{
+    position:absolute;inset:0;background:radial-gradient(circle at 50% 30%, rgba(0,0,0,0.0), rgba(0,0,0,0.97));z-index:120;display:none;
+    align-items:center;justify-content:center;flex-direction:column;color:var(--danger)
+  }
+  .fullTake.show{display:flex}
+  .fullTake h2{font-size:6vw;margin-bottom:10px;letter-spacing:6px}
+
+  /* shake */
+  .shake{animation:shakeAnim .9s cubic-bezier(.36,.07,.19,.97) both}
+  @keyframes shakeAnim{
+    10%,90%{transform:translate3d(-1px,0,0)}20%,80%{transform:translate3d(2px,0,0)}30%,50%,70%{transform:translate3d(-4px,0,0)}40%,60%{transform:translate3d(4px,0,0)}
+  }
+
+  /* invert */
+  .inv{filter:invert(1) hue-rotate(160deg)}
+
+  @media(max-width:900px){
+    .console{display:none}
+    .portrait{display:none}
+    .hud{left:4%;top:6%}
+    .title{font-size:18vw;top:2%}
+  }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <!-- canvases -->
+  <canvas id="matrix" class="full"></canvas>
+  <canvas id="glitch" class="full"></canvas>
+  <canvas id="scanlines" class="full"></canvas>
+
+  <!-- huge title -->
+  <div class="title" aria-hidden="true">
+    <div class="main">SYSTEM BREACH — MAX</div>
+    <div class="sub">PROTOCOL: MALICIOUS OVERRIDE</div>
+  </div>
+
+  <!-- HUD buttons -->
+  <div class="hud" id="hud">
+    <div class="group">
+      <button class="btn" id="btnShock">⚡ Shock</button>
+      <button class="btn" id="btnShake">🌀 Shake All</button>
+      <button class="btn warn" id="btnRansom">💀 Ransom</button>
+    </div>
+    <div class="group">
+      <button class="btn" id="btnVirus">☣️ Virus</button>
+      <button class="btn" id="btnEye">🔍 Eye Scan</button>
+      <button class="btn" id="btnGlitch">✳️ Glitch Storm</button>
+    </div>
+    <div class="group">
+      <button class="btn" id="btnBeep">🔔 Alarm</button>
+      <button class="btn" id="btnInvert">🔁 Invert</button>
+      <button class="btn" id="btnFull">⛔ Full Take</button>
+    </div>
+    <div class="group">
+      <button class="btn" id="btnSpam">⚠️ Spam Logs</button>
+      <button class="btn" id="btnMask">👁 Toggle Mask</button>
+      <button class="btn" id="btnReset">♻️ Reset</button>
+    </div>
+  </div>
+
+  <!-- massive right console -->
+  <div class="console" id="console">
+    <div class="hd">
+      <div class="lbl">COMMAND CONSOLE — LIVE</div>
+      <div style="color:var(--neon);font-weight:800">NODE: UNKNOWN</div>
+    </div>
+    <div class="log" id="log"></div>
+  </div>
+
+  <!-- portrait -->
+  <div class="portrait" id="portrait">
+    <!-- SVG hooded skull-ish -->
+    <svg viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <linearGradient id="pg" x1="0" x2="1"><stop offset="0" stop-color="#001a0f"/><stop offset="1" stop-color="#000"/></linearGradient>
+      </defs>
+      <rect width="100%" height="100%" fill="url(#pg)"/>
+      <g transform="translate(40,10)">
+        <path d="M260 20C190 20 110 68 86 150c-22 70 10 150 74 186 64 36 176 44 258 6 82-38 112-120 88-190-24-70-120-152-246-152z" fill="rgba(0,255,140,0.03)"/>
+        <path d="M210 160c18-28 56-34 110-34s94 6 110 34c-18-8-52-14-110-14s-92 6-110 14z" fill="#001"/>
+        <g stroke="rgba(0,255,140,0.6)" stroke-width="2" fill="none">
+          <path d="M250 160 q20 8 40 0"/>
+          <path d="M330 160 q-20 8 -40 0"/>
+        </g>
+      </g>
+    </svg>
+  </div>
+
+  <!-- banner -->
+  <div class="banner" id="banner">NEON NET — INTRUSION ESCALATED</div>
+
+  <!-- flash overlay -->
+  <div class="flash" id="flash" style="background:radial-gradient(circle at 50% 30%, rgba(0,255,120,0.12), rgba(0,0,0,0)))"></div>
+
+  <!-- tear overlay (visual screen break) -->
+  <canvas id="tear" class="tear"></canvas>
+
+  <!-- modal -->
+  <div class="modal" id="modal">
+    <div style="font-weight:900;font-size:20px;color:var(--danger);margin-bottom:8px" id="modalTitle">CRITICAL</div>
+    <div id="modalBody" style="color:var(--white);opacity:0.95;font-size:14px"></div>
+    <div class="progWrap"><div class="prog" id="prog"></div></div>
+    <div style="margin-top:12px;display:flex;justify-content:flex-end;gap:8px">
+      <button class="btn" id="modalClose">CLOSE</button>
+    </div>
+  </div>
+
+  <!-- full takeover -->
+  <div class="fullTake" id="fullTake">
+    <h2>!!! SYSTEM MELTDOWN !!!</h2>
+    <div style="font-weight:700;color:var(--white);opacity:0.9">ALL NODES COMPROMISED — SHUTDOWN INITIATED</div>
+  </div>
+
+  <div class="hint">Keys: [Space]=Shock • [M]=Mask • [V]=Virus • [R]=Ransom</div>
+</div>
+
+<script>
+/* ================= helpers ================= */
+const stage = document.getElementById('stage');
+const matrix = document.getElementById('matrix');
+const glitch = document.getElementById('glitch');
+const scan = document.getElementById('scanlines');
+const tear = document.getElementById('tear');
+const mctx = matrix.getContext('2d');
+const gctx = glitch.getContext('2d');
+const sctx = scan.getContext('2d');
+const tctx = tear.getContext('2d');
+
+let W = innerWidth, H = innerHeight;
+function resizeAll(){
+  W = innerWidth; H = innerHeight;
+  matrix.width = W; matrix.height = H;
+  glitch.width = W; glitch.height = H;
+  scan.width = W; scan.height = H;
+  tear.width = W; tear.height = H;
+  // draw tear initial blank
+  drawTearFrame();
+}
+resizeAll();
+addEventListener('resize', ()=>{ resizeAll(); });
+
+/* ================= MATRIX RAIN (green) ================= */
+let font = Math.max(12, Math.floor(W/85));
+let cols = Math.floor(W/font);
+let drops = Array(cols).fill(0);
+function resetMatrix(){
+  font = Math.max(12, Math.floor(W/85));
+  cols = Math.floor(W/font);
+  drops = Array(cols).fill(0);
+}
+resetMatrix();
+addEventListener('resize', resetMatrix);
+
+const letters = '01ABCDEFabcdef0123456789@#%&*<>/\\|';
+
+function drawMatrix(){
+  mctx.fillStyle = 'rgba(0,0,0,0.12)';
+  mctx.fillRect(0,0,W,H);
+  mctx.font = font + 'px monospace';
+  for(let i=0;i<drops.length;i++){
+    const ch = letters.charAt(Math.floor(Math.random()*letters.length));
+    const x = i*font;
+    const y = drops[i]*font;
+    mctx.fillStyle = `rgba(0,255,120,${0.06 + Math.random()*0.7})`;
+    mctx.fillText(ch,x,y);
+    if(y > H && Math.random() > 0.975) drops[i]=0;
+    drops[i]++;
+  }
+  requestAnimationFrame(drawMatrix);
+}
+drawMatrix();
+
+/* ================= GLITCH LAYERS ================= */
+let shards = [];
+for(let i=0;i<160;i++){
+  shards.push({x:Math.random()*W,y:Math.random()*H,w:Math.random()*40+4,h:Math.random()*6+2,dx:(Math.random()-0.5)*1.6,dy:(Math.random()-0.5)*0.8,a:Math.random()*0.5+0.05});
+}
+function drawGlitch(){
+  gctx.clearRect(0,0,W,H);
+  // occasional smear
+  if(Math.random()>0.998){
+    gctx.fillStyle = 'rgba(255,0,0,0.06)';
+    gctx.fillRect(Math.random()*W,Math.random()*H,Math.random()*200+80,Math.random()*20+8);
+  }
+  shards.forEach((s,idx)=>{
+    s.x += s.dx + Math.sin((Date.now()+idx*33)/800)*0.2;
+    s.y += s.dy;
+    if(s.x < -40) s.x = W + 40;
+    if(s.x > W + 40) s.x = -40;
+    if(s.y < -40) s.y = H + 40;
+    if(s.y > H + 40) s.y = -40;
+
+    gctx.fillStyle = `rgba(0,255,140,${s.a})`;
+    gctx.fillRect(s.x,s.y,s.w,s.h);
+    gctx.fillStyle = `rgba(40,200,255,${s.a*0.45})`;
+    gctx.fillRect(s.x + Math.sin(idx*2+Date.now()/600)*4, s.y - 2, s.w*0.6, s.h*0.6);
+  });
+  requestAnimationFrame(drawGlitch);
+}
+drawGlitch();
+
+/* ================= SCANLINES ================= */
+function drawScan(){
+  sctx.clearRect(0,0,W,H);
+  sctx.fillStyle = 'rgba(0,0,0,0.4)';
+  sctx.fillRect(0,0,W,H);
+  // moving thin scanlines
+  for(let i=0;i<24;i++){
+    const y = (Date.now()/6 + i*40) % H;
+    sctx.fillStyle = 'rgba(255,255,255,0.01)';
+    sctx.fillRect(0,y,W,1);
+  }
+  requestAnimationFrame(drawScan);
+}
+drawScan();
+
+/* ================= TEAR EFFECT FRAME DRAW ================= */
+function drawTearFrame(){
+  tctx.clearRect(0,0,W,H);
+  // draw random jagged translucent bands
+  for(let i=0;i<8;i++){
+    const y = (i+1)*(H/9) + Math.sin(Date.now()/800 + i)*20;
+    const height = Math.random()*30 + 6;
+    tctx.fillStyle = 'rgba(255,255,255,0.02)';
+    tctx.beginPath();
+    tctx.moveTo(0,y);
+    for(let x=0;x<=W;x+=60){
+      tctx.lineTo(x, y + (Math.sin((x+i*13)/40 + Date.now()/800)*12));
+    }
+    tctx.lineTo(W, y+height);
+    tctx.lineTo(W, y+height+30);
+    tctx.lineTo(0, y+height+30);
+    tctx.closePath();
+    tctx.fill();
+  }
+}
+
+/* ================= AUDIO ================= */
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx = null;
+function ensureAudio(){ if(!audioCtx) audioCtx = new AudioCtx(); }
+function tone(freq=440, time=0.12, type='sine', vol=0.12){
+  ensureAudio();
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.value = 0.0001;
+  o.connect(g); g.connect(audioCtx.destination);
+  const now = audioCtx.currentTime;
+  g.gain.exponentialRampToValueAtTime(vol, now + 0.01);
+  o.start(now);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + time);
+  o.stop(now + time + 0.02);
+}
+function alarmBurst(){
+  for(let i=0;i<6;i++){
+    setTimeout(()=> tone(400 + i*80, 0.08, 'square', 0.14), i*90);
+  }
+}
+
+/* ================= UI / LOG / MODAL ================= */
+const logEl = document.getElementById('log');
+function log(msg){
+  const t = new Date().toLocaleTimeString();
+  logEl.textContent += `[${t}] ${msg}\n`;
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+/* show modal */
+const modal = document.getElementById('modal');
+const modalTitle = document.getElementById('modalTitle');
+const modalBody = document.getElementById('modalBody');
+const prog = document.getElementById('prog');
+function showModal(title, body){
+  modalTitle.textContent = title;
+  modalBody.textContent = body;
+  prog.style.width = '0%';
+  modal.classList.add('show');
+  modal.style.display = 'block';
+}
+function closeModal(){ modal.classList.remove('show'); modal.style.display='none'; }
+
+/* flash & shake helpers */
+const flash = document.getElementById('flash');
+const fullTake = document.getElementById('fullTake');
+function doFlash(color='rgba(0,255,140,0.12)', dur=900){
+  flash.style.background = `radial-gradient(circle at ${Math.random()*80+10}% ${Math.random()*80+10}%, ${color}, rgba(0,0,0,0))`;
+  flash.classList.remove('on');
+  void flash.offsetWidth;
+  flash.classList.add('on');
+  setTimeout(()=> flash.classList.remove('on'), dur);
+}
+function doShake(){
+  stage.classList.remove('shake'); void stage.offsetWidth; stage.classList.add('shake');
+  setTimeout(()=> stage.classList.remove('shake'), 900);
+}
+
+/* full takeover (big modal) */
+function fullTakeover(){
+  fullTake.classList.add('show');
+  // pulsating tones
+  for(let i=0;i<8;i++){ setTimeout(()=> tone(120 + i*40, 0.18, 'sawtooth', 0.16), i*200); }
+  setTimeout(()=> fullTake.classList.remove('show'), 6000);
+}
+
+/* toggle portrait mask */
+const portrait = document.getElementById('portrait');
+let mask = true;
+function toggleMask(){ mask = !mask; portrait.style.display = mask ? 'block' : 'none'; }
+
+/* glitch storm: intense shards + audio */
+function glitchStorm(){
+  for(let i=0;i<6;i++){
+    setTimeout(()=> {
+      shards.forEach(s => { s.x += (Math.random()-0.5)*60; s.y += (Math.random()-0.5)*40; s.a = Math.random()*0.9; });
+      doFlash('rgba(0,255,140,0.22)', 360);
+      tone(300 + Math.random()*800, 0.12, ['sine','square','triangle'][Math.floor(Math.random()*3)], 0.18);
+    }, i*140);
+  }
+}
+
+/* virus sequence: progress + logs */
+function virusSequence(){
+  showModal('VIRUS SEQUENCE', 'INITIALIZING PAYLOAD...');
+  log('VIRUS: initialization started');
+  let step = 0;
+  const steps = ['LOADING MODULES','BREACHING FIREWALL','PROPAGATING','ENCRYPTING FILES','LOCKDOWN','COMPLETE'];
+  const iv = setInterval(()=>{
+    step++;
+    prog.style.width = (step/steps.length*100) + '%';
+    modalBody.textContent = `${steps[Math.max(0,step-1)]}\nStage ${step}/${steps.length}`;
+    tone(180 + step*90, 0.18, 'triangle', 0.12);
+    log(`VIRUS: ${steps[Math.max(0,step-1)]}`);
+    if(step >= steps.length){
+      clearInterval(iv);
+      modalBody.textContent = '!!! VIRUS: ACTIVATED — NETWORK INFECTED !!!';
+      doFlash('rgba(0,255,140,0.26)', 2000);
+      setTimeout(()=> closeModal(), 2500);
+      bannerFlash('DATA ENCRYPTED — PAY RANSOM');
+      log('VIRUS: activation complete');
+    }
+  }, 900);
+}
+
+/* ransom routine (dramatic takeover) */
+function ransomRoutine(){
+  showModal('RANSOM NOTICE', 'YOUR FILES HAVE BEEN ENCRYPTED\nPAY: 4.2 BTC (SIMULATED)');
+  prog.style.width = '100%';
+  bannerFlash('!!! DATA LOCKED !!!');
+  alarmBurst();
+  doShake();
+  setTimeout(()=> {
+    fullTakeover();
+    setTimeout(()=> closeModal(), 4000);
+  }, 1400);
+  log('RANSOM: displayed');
+}
+
+/* banner flicker text */
+const banner = document.getElementById('banner');
+let bannerTimer = null;
+function bannerFlash(text){
+  banner.textContent = text;
+  if(bannerTimer) clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(()=> banner.textContent = 'NEON NET — INTRUSION ESCALATED', 5000);
+}
+
+/* spam logs */
+let spamInt = null;
+function spamLogs(){
+  if(spamInt){ clearInterval(spamInt); spamInt = null; log('Spam logs stopped'); return; }
+  log('Spam logs started');
+  const phrases = ['SCANNING...','PROBE DELOYED','AUTH FAILURE','ESCALATING','NODE UNRESPONSIVE','EXFILTRATING DATA','ATTACK VECTOR OPEN'];
+  spamInt = setInterval(()=> {
+    log(phrases[Math.floor(Math.random()*phrases.length)]);
+    tone(200 + Math.random()*600, 0.07, 'square', 0.06);
+  }, 320);
+}
+
+/* keyboard shortcuts */
+addEventListener('keydown', (e)=>{
+  if(e.code === 'Space'){ doShock(); e.preventDefault(); }
+  if(e.key.toLowerCase() === 'm'){ toggleMask(); log('Mask toggled'); }
+  if(e.key.toLowerCase() === 'v'){ virusSequence(); }
+  if(e.key.toLowerCase() === 'r'){ ransomRoutine(); }
+});
+
+/* doShock = combined big effect */
+function doShock(){
+  doFlash('rgba(0,255,140,0.3)',900);
+  alarmBurst();
+  doShake();
+  glitchStorm();
+  log('Shock pulse executed');
+}
+
+/* ========== Button wiring ========== */
+document.getElementById('btnShock').addEventListener('click', ()=>{ doShock(); });
+document.getElementById('btnShake').addEventListener('click', ()=>{ doShake(); log('Manual shake'); tone(320,0.18,'sine',0.12);});
+document.getElementById('btnRansom').addEventListener('click', ()=>{ ransomRoutine(); });
+document.getElementById('btnVirus').addEventListener('click', ()=>{ virusSequence(); });
+document.getElementById('btnEye').addEventListener('click', ()=>{ showModal('EYE SCAN','Analyzing facial signature...\nMATCH: NONE'); tone(520,0.18,'square',0.12); setTimeout(()=> closeModal(),1300); log('Eye scan run');});
+document.getElementById('btnGlitch').addEventListener('click', ()=>{ glitchStorm(); log('Glitch storm');});
+document.getElementById('btnBeep').addEventListener('click', ()=>{ alarmBurst(); log('Alarm beep');});
+document.getElementById('btnInvert').addEventListener('click', ()=>{ document.body.classList.toggle('inv'); log('Invert toggled');});
+document.getElementById('btnFull').addEventListener('click', ()=>{ fullTakeover(); log('Full takeover');});
+document.getElementById('btnSpam').addEventListener('click', ()=>{ spamLogs();});
+document.getElementById('btnMask').addEventListener('click', ()=>{ toggleMask(); log('Mask toggled');});
+document.getElementById('btnReset').addEventListener('click', ()=>{ resetAll(); log('Reset pressed');});
+
+/* modal close */
+document.getElementById('modalClose').addEventListener('click', ()=>{ closeModal(); });
+
+/* reset */
+function resetAll(){
+  modal.style.display='none'; modal.classList.remove('show');
+  document.body.classList.remove('inv');
+  portrait.style.display='block';
+  banner.textContent = 'NEON NET — INTRUSION ESCALATED';
+  if(spamInt){ clearInterval(spamInt); spamInt=null; }
+  log('SYSTEM RESET: UI restored');
+}
+
+/* initial logs */
+log('BOOT: CYBER HORROR MAX');
+log('ENGINES: MATRIX | GLITCH | SCANLINES ONLINE');
+log('HUD READY — Controls active');
+
+/* small periodic ambience */
+setInterval(()=>{
+  if(Math.random()>0.92){ doFlash('rgba(0,255,140,0.12)',600); glitchStorm(); }
+}, 4800);
+
+/* draw initial tear frame */
+drawTearFrame();
+
+/* gentle mouse wander effect on title for added creep */
+const titleEl = document.querySelector('.title');
+let mx=0,my=0;
+addEventListener('mousemove', (e)=> {
+  mx = (e.clientX - W/2)/W*40;
+  my = (e.clientY - H/2)/H*20;
+  titleEl.style.transform = `translateX(${ -50 + mx/6 }%) translateY(${my/30}px) rotateX(14deg)`;
+});
+</script>
+</body>
+</html>
